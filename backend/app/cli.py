@@ -12,7 +12,11 @@ from app.core.security import hash_password, utcnow, validate_password_strength
 from app.extensions import db
 from app.modules.auth.models import User
 from app.seeds.demo_seed import seed_green_meadows
-from app.services.scheduler import cleanup_expired_sessions_and_tokens
+from app.services.scheduler import (
+    cleanup_expired_sessions_and_tokens,
+    expire_outdated_notices,
+    run_complaint_escalation,
+)
 
 
 def register_cli_commands(app: Flask) -> None:
@@ -62,9 +66,16 @@ def register_cli_commands(app: Flask) -> None:
         )
 
     @app.cli.command("run-job")
-    @click.argument("job_name", type=click.Choice(["session_cleanup"]))
+    @click.argument(
+        "job_name",
+        type=click.Choice(["session_cleanup", "notice_expiry", "complaint_escalation"]),
+    )
     def run_job(job_name: str):
         """Run a scheduled background job manually."""
         if job_name == "session_cleanup":
             result = cleanup_expired_sessions_and_tokens(app)
-            click.echo(f"session_cleanup result: {result}")
+        elif job_name == "notice_expiry":
+            result = expire_outdated_notices(app)
+        else:
+            result = run_complaint_escalation(app)
+        click.echo(f"{job_name} result: {result}")

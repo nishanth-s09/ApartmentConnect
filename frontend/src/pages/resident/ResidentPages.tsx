@@ -21,14 +21,16 @@ import type { FlatDTO, NotificationDTO } from "../../api/types";
 import { useAuth } from "../../hooks/useAuth";
 import { DashboardShell, type NavItem } from "../../components/layout/DashboardShell";
 import { OverviewPanel } from "../../components/layout/OverviewPanel";
+import { NoticesBoard } from "../shared/NoticesBoard";
+import { ComplaintsCenter } from "../shared/ComplaintsCenter";
 import { Button, Card, InputField, LoadingState, StatusBadge } from "../../components/ui";
 
 const RESIDENT_NAV: NavItem[] = [
   { label: "Home", to: "/resident", icon: <Home className="h-4 w-4" />, end: true },
   { label: "Flat & Profile", to: "/resident/profile", icon: <UserCircle className="h-4 w-4" /> },
   { label: "Alerts", to: "/resident/alerts", icon: <Bell className="h-4 w-4" /> },
-  { label: "Notices", to: "#", icon: <Bell className="h-4 w-4" />, phaseBadge: "Phase 1B" },
-  { label: "Complaints", to: "#", icon: <MessageSquare className="h-4 w-4" />, phaseBadge: "Phase 1B" },
+  { label: "Notices", to: "/resident/notices", icon: <Bell className="h-4 w-4" /> },
+  { label: "Complaints", to: "/resident/complaints", icon: <MessageSquare className="h-4 w-4" /> },
   { label: "Payments", to: "#", icon: <CreditCard className="h-4 w-4" />, phaseBadge: "Phase 1C" },
   { label: "Bookings", to: "#", icon: <CalendarClock className="h-4 w-4" />, phaseBadge: "Phase 1C" },
   { label: "Finance Summary", to: "#", icon: <PieChart className="h-4 w-4" />, phaseBadge: "Phase 4" },
@@ -43,8 +45,9 @@ const RESIDENT_NAV: NavItem[] = [
 
 const RESIDENT_MOBILE: NavItem[] = [
   { label: "Home", to: "/resident", icon: <Home className="h-5 w-5" />, end: true },
+  { label: "Notices", to: "/resident/notices", icon: <Bell className="h-5 w-5" /> },
+  { label: "Complaints", to: "/resident/complaints", icon: <MessageSquare className="h-5 w-5" /> },
   { label: "Profile", to: "/resident/profile", icon: <UserCircle className="h-5 w-5" /> },
-  { label: "Alerts", to: "/resident/alerts", icon: <Bell className="h-5 w-5" /> },
 ];
 
 export function ResidentShell({ title, children }: { title: string; children: React.ReactNode }) {
@@ -68,10 +71,27 @@ export function ResidentHomePage() {
             : "Your account is active. Management can link your flat details from the Residents directory."
         }
         actions={[
+          { label: "Raise a complaint", description: "Submit maintenance requests with optional photos and track progress.", to: "/resident/complaints" },
+          { label: "Read community notices", description: "Check pinned announcements, schedules, and mark notices read.", to: "/resident/notices" },
           { label: "View flat & household", description: "Check co-residents, billing contact status, and update your phone.", to: "/resident/profile" },
-          { label: "View notifications", description: "Read updates from Management and account alerts.", to: "/resident/alerts" },
         ]}
       />
+    </ResidentShell>
+  );
+}
+
+export function ResidentNoticesPage() {
+  return (
+    <ResidentShell title="Notice Board">
+      <NoticesBoard isManagement={false} />
+    </ResidentShell>
+  );
+}
+
+export function ResidentComplaintsPage() {
+  return (
+    <ResidentShell title="My Complaints">
+      <ComplaintsCenter isManagement={false} />
     </ResidentShell>
   );
 }

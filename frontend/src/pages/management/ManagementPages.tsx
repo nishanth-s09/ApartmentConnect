@@ -32,6 +32,8 @@ import type {
 } from "../../api/types";
 import { DashboardShell, type NavItem } from "../../components/layout/DashboardShell";
 import { OverviewPanel } from "../../components/layout/OverviewPanel";
+import { NoticesBoard } from "../shared/NoticesBoard";
+import { ComplaintsCenter } from "../shared/ComplaintsCenter";
 import {
   Button,
   Card,
@@ -48,8 +50,8 @@ export const MANAGEMENT_NAV: NavItem[] = [
   { label: "Flats & Blocks", to: "/management/flats", icon: <Building2 className="h-4 w-4" /> },
   { label: "Audit Logs", to: "/management/audit-logs", icon: <ClipboardList className="h-4 w-4" /> },
   { label: "Settings", to: "/management/settings", icon: <Settings className="h-4 w-4" /> },
-  { label: "Notices", to: "#", icon: <Bell className="h-4 w-4" />, phaseBadge: "Phase 1B" },
-  { label: "Complaints", to: "#", icon: <MessageSquare className="h-4 w-4" />, phaseBadge: "Phase 1B" },
+  { label: "Notices", to: "/management/notices", icon: <Bell className="h-4 w-4" /> },
+  { label: "Complaints", to: "/management/complaints", icon: <MessageSquare className="h-4 w-4" /> },
   { label: "Facilities", to: "#", icon: <CalendarClock className="h-4 w-4" />, phaseBadge: "Phase 1C" },
   { label: "Finance", to: "#", icon: <CreditCard className="h-4 w-4" />, phaseBadge: "Phase 1C" },
   { label: "Staff", to: "#", icon: <Wrench className="h-4 w-4" />, phaseBadge: "Phase 4" },
@@ -64,9 +66,9 @@ export const MANAGEMENT_NAV: NavItem[] = [
 
 const MGMT_MOBILE_PRIMARY: NavItem[] = [
   { label: "Overview", to: "/management", icon: <Home className="h-5 w-5" />, end: true },
+  { label: "Complaints", to: "/management/complaints", icon: <MessageSquare className="h-5 w-5" /> },
   { label: "Residents", to: "/management/residents", icon: <Users className="h-5 w-5" /> },
-  { label: "Flats", to: "/management/flats", icon: <Building2 className="h-5 w-5" /> },
-  { label: "Audit", to: "/management/audit-logs", icon: <ClipboardList className="h-5 w-5" /> },
+  { label: "Notices", to: "/management/notices", icon: <Bell className="h-5 w-5" /> },
 ];
 
 export function ManagementShell({ title, children }: { title: string; children: React.ReactNode }) {
@@ -84,11 +86,27 @@ export function ManagementOverviewPage() {
         heading="Community Control Center"
         subheading="Live counts derived directly from PostgreSQL records. Future modules are clearly marked by phase."
         actions={[
+          { label: "Manage complaints", description: "Assign staff, resolve tickets, and monitor escalated SLAs.", to: "/management/complaints" },
+          { label: "Post community notices", description: "Publish pinned announcements with priority and expiry.", to: "/management/notices" },
           { label: "Review resident approvals", description: "Approve or reject pending registrations and link flats.", to: "/management/residents" },
-          { label: "Manage flats & blocks", description: "View occupancy, record move-in/move-out, set billing contacts.", to: "/management/flats" },
-          { label: "Audit & login security", description: "Inspect login attempts, suspicious flags, and change logs.", to: "/management/audit-logs" },
         ]}
       />
+    </ManagementShell>
+  );
+}
+
+export function ManagementNoticesPage() {
+  return (
+    <ManagementShell title="Notice Board">
+      <NoticesBoard isManagement />
+    </ManagementShell>
+  );
+}
+
+export function ManagementComplaintsPage() {
+  return (
+    <ManagementShell title="Complaints & Escalation">
+      <ComplaintsCenter isManagement />
     </ManagementShell>
   );
 }

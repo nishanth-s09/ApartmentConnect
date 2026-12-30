@@ -12,20 +12,25 @@ import {
 } from "./pages/auth/AuthPages";
 import {
   ManagementAuditPage,
+  ManagementComplaintsPage,
   ManagementFlatsPage,
+  ManagementNoticesPage,
   ManagementOverviewPage,
   ManagementResidentsPage,
   ManagementSettingsPage,
 } from "./pages/management/ManagementPages";
 import {
   ResidentAlertsPage,
+  ResidentComplaintsPage,
   ResidentHomePage,
+  ResidentNoticesPage,
   ResidentProfilePage,
 } from "./pages/resident/ResidentPages";
 import {
   SecurityActivityPage,
   SecurityDirectoryPage,
   SecurityHomePage,
+  SecurityNoticesPage,
 } from "./pages/security/SecurityPages";
 
 const queryClient = new QueryClient({
@@ -75,16 +80,21 @@ export default function App() {
             <Route path="/management" element={<ProtectedRoute allowedRole="management"><ManagementOverviewPage /></ProtectedRoute>} />
             <Route path="/management/residents" element={<ProtectedRoute allowedRole="management"><ManagementResidentsPage /></ProtectedRoute>} />
             <Route path="/management/flats" element={<ProtectedRoute allowedRole="management"><ManagementFlatsPage /></ProtectedRoute>} />
+            <Route path="/management/notices" element={<ProtectedRoute allowedRole="management"><ManagementNoticesPage /></ProtectedRoute>} />
+            <Route path="/management/complaints" element={<ProtectedRoute allowedRole="management"><ManagementComplaintsPage /></ProtectedRoute>} />
             <Route path="/management/audit-logs" element={<ProtectedRoute allowedRole="management"><ManagementAuditPage /></ProtectedRoute>} />
             <Route path="/management/settings" element={<ProtectedRoute allowedRole="management"><ManagementSettingsPage /></ProtectedRoute>} />
 
             {/* Resident */}
             <Route path="/resident" element={<ProtectedRoute allowedRole="resident"><ResidentHomePage /></ProtectedRoute>} />
+            <Route path="/resident/notices" element={<ProtectedRoute allowedRole="resident"><ResidentNoticesPage /></ProtectedRoute>} />
+            <Route path="/resident/complaints" element={<ProtectedRoute allowedRole="resident"><ResidentComplaintsPage /></ProtectedRoute>} />
             <Route path="/resident/profile" element={<ProtectedRoute allowedRole="resident"><ResidentProfilePage /></ProtectedRoute>} />
             <Route path="/resident/alerts" element={<ProtectedRoute allowedRole="resident"><ResidentAlertsPage /></ProtectedRoute>} />
 
             {/* Security */}
             <Route path="/security" element={<ProtectedRoute allowedRole="security"><SecurityHomePage /></ProtectedRoute>} />
+            <Route path="/security/notices" element={<ProtectedRoute allowedRole="security"><SecurityNoticesPage /></ProtectedRoute>} />
             <Route path="/security/directory" element={<ProtectedRoute allowedRole="security"><SecurityDirectoryPage /></ProtectedRoute>} />
             <Route path="/security/activity" element={<ProtectedRoute allowedRole="security"><SecurityActivityPage /></ProtectedRoute>} />
 

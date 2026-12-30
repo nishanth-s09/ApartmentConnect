@@ -180,3 +180,71 @@ export interface ContactInquiryDTO {
   status: "new" | "read" | "resolved";
   created_at: string;
 }
+
+export interface NoticeDTO {
+  id: string;
+  title: string;
+  body: string;
+  category: string;
+  priority: "low" | "normal" | "high" | "urgent";
+  is_pinned: boolean;
+  is_active: boolean;
+  is_expired: boolean;
+  is_read: boolean;
+  expires_at: string | null;
+  author_name: string;
+  read_count?: number;
+  is_demo: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface StaffOptionDTO {
+  id: string;
+  full_name: string;
+  staff_type: string;
+  employment_type: string;
+}
+
+export interface ComplaintPhotoDTO {
+  id: string;
+  original_name: string;
+  mime_type: string;
+  url: string;
+}
+
+export interface ComplaintHistoryDTO {
+  id: string;
+  actor_name: string;
+  actor_role: string;
+  event_type: string;
+  from_value: string | null;
+  to_value: string | null;
+  note: string | null;
+  created_at: string;
+}
+
+export interface ComplaintDTO {
+  id: string;
+  flat_id: string;
+  flat_number: string;
+  created_by: string;
+  created_by_name: string;
+  assigned_staff_id: string | null;
+  assigned_staff_name: string | null;
+  assigned_staff_type: string | null;
+  title: string;
+  description: string;
+  category: string;
+  priority: "low" | "medium" | "high" | "urgent";
+  status: "open" | "in_progress" | "resolved" | "closed" | "reopened";
+  is_escalated: boolean;
+  escalated_at: string | null;
+  sla_due_at: string | null;
+  resolved_at: string | null;
+  photos: ComplaintPhotoDTO[];
+  history?: ComplaintHistoryDTO[];
+  is_demo: boolean;
+  created_at: string;
+  updated_at: string;
+}

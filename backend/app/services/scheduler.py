@@ -1,7 +1,9 @@
-"""APScheduler background job setup with PostgreSQL advisory lock guard.
+"""APScheduler background job setup with PostgreSQL advisory lock guards.
 
-Phase 1A approved default #3: run inside a single worker process with threads;
-toggle RUN_SCHEDULER=false when scaling out to Render Cron / dedicated worker.
+Registered jobs:
+  - session_cleanup (daily 03:15 IST)
+  - notice_expiry (hourly)
+  - complaint_escalation (every 15 minutes)
 """
 from __future__ import annotations
 
@@ -13,50 +15,73 @@ from app.core.security import utcnow
 from app.extensions import db
 
 LOCK_ID_SESSION_CLEANUP = 8801001
+LOCK_ID_NOTICE_EXPIRY = 8801002
+LOCK_ID_COMPLAINT_ESCALATION = 8801003
 
 
-def cleanup_expired_sessions_and_tokens(app: Flask) -> dict[str, int]:
-    """Purge expired/revoked sessions and expired/used password reset tokens."""
+def _with_advisory_lock(app: Flask, lock_id: int, fn):
     with app.app_context():
         acquired = db.session.execute(
             text("SELECT pg_try_advisory_lock(:lock_id)"),
-            {"lock_id": LOCK_ID_SESSION_CLEANUP},
+            {"lock_id": lock_id},
         ).scalar()
         if not acquired:
-            return {"skipped": 1, "sessions_deleted": 0, "tokens_deleted": 0}
-
+            return {"skipped": 1}
         try:
-            from app.modules.auth.models import PasswordResetToken, UserSession
-
-            now = utcnow()
-            sessions_deleted = (
-                db.session.query(UserSession)
-                .filter(
-                    (UserSession.expires_at <= now)
-                    | (UserSession.revoked_at.is_not(None))
-                )
-                .delete(synchronize_session=False)
-            )
-            tokens_deleted = (
-                db.session.query(PasswordResetToken)
-                .filter(
-                    (PasswordResetToken.expires_at <= now)
-                    | (PasswordResetToken.used_at.is_not(None))
-                )
-                .delete(synchronize_session=False)
-            )
-            db.session.commit()
-            return {
-                "skipped": 0,
-                "sessions_deleted": sessions_deleted,
-                "tokens_deleted": tokens_deleted,
-            }
+            return fn()
         finally:
             db.session.execute(
                 text("SELECT pg_advisory_unlock(:lock_id)"),
-                {"lock_id": LOCK_ID_SESSION_CLEANUP},
+                {"lock_id": lock_id},
             )
             db.session.commit()
+
+
+def cleanup_expired_sessions_and_tokens(app: Flask) -> dict[str, int]:
+    def _run():
+        from app.modules.auth.models import PasswordResetToken, UserSession
+
+        now = utcnow()
+        sessions_deleted = (
+            db.session.query(UserSession)
+            .filter((UserSession.expires_at <= now) | (UserSession.revoked_at.is_not(None)))
+            .delete(synchronize_session=False)
+        )
+        tokens_deleted = (
+            db.session.query(PasswordResetToken)
+            .filter((PasswordResetToken.expires_at <= now) | (PasswordResetToken.used_at.is_not(None)))
+            .delete(synchronize_session=False)
+        )
+        db.session.commit()
+        return {"skipped": 0, "sessions_deleted": sessions_deleted, "tokens_deleted": tokens_deleted}
+
+    return _with_advisory_lock(app, LOCK_ID_SESSION_CLEANUP, _run)
+
+
+def expire_outdated_notices(app: Flask) -> dict[str, int]:
+    def _run():
+        from app.modules.notices.models import Notice
+
+        now = utcnow()
+        expired_count = (
+            db.session.query(Notice)
+            .filter(Notice.is_active.is_(True), Notice.expires_at.is_not(None), Notice.expires_at <= now)
+            .update({"is_active": False}, synchronize_session=False)
+        )
+        db.session.commit()
+        return {"skipped": 0, "notices_expired": expired_count}
+
+    return _with_advisory_lock(app, LOCK_ID_NOTICE_EXPIRY, _run)
+
+
+def run_complaint_escalation(app: Flask) -> dict[str, int]:
+    def _run():
+        from app.modules.complaints.service import escalate_overdue_complaints
+
+        count = escalate_overdue_complaints()
+        return {"skipped": 0, "complaints_escalated": count}
+
+    return _with_advisory_lock(app, LOCK_ID_COMPLAINT_ESCALATION, _run)
 
 
 def init_scheduler(app: Flask) -> BackgroundScheduler | None:
@@ -73,6 +98,26 @@ def init_scheduler(app: Flask) -> BackgroundScheduler | None:
         hour=3,
         minute=15,
         id="session_cleanup",
+        replace_existing=True,
+        coalesce=True,
+        max_instances=1,
+    )
+    scheduler.add_job(
+        func=expire_outdated_notices,
+        args=[app],
+        trigger="interval",
+        hours=1,
+        id="notice_expiry",
+        replace_existing=True,
+        coalesce=True,
+        max_instances=1,
+    )
+    scheduler.add_job(
+        func=run_complaint_escalation,
+        args=[app],
+        trigger="interval",
+        minutes=15,
+        id="complaint_escalation",
         replace_existing=True,
         coalesce=True,
         max_instances=1,

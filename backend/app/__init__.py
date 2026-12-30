@@ -25,7 +25,9 @@ def _import_models() -> None:
     from app.modules.files import models as _files_models  # noqa: F401
     from app.modules.notifications import models as _notif_models  # noqa: F401
     from app.modules.property import models as _prop_models  # noqa: F401
-
+    from app.modules.notices import models as _notices_models  # noqa: F401
+    from app.modules.staff import models as _staff_models  # noqa: F401
+    from app.modules.complaints import models as _complaints_models  # noqa: F401
 
 def _register_blueprints(app: Flask) -> None:
     from app.modules.analytics.routes import analytics_bp
@@ -34,6 +36,8 @@ def _register_blueprints(app: Flask) -> None:
     from app.modules.contact.routes import contact_bp
     from app.modules.files.routes import files_bp
     from app.modules.notifications.routes import notifications_bp
+    from app.modules.notices.routes import notices_bp
+    from app.modules.complaints.routes import complaints_bp
     from app.modules.property.routes import property_bp
     from app.modules.public.routes import public_bp
     from app.modules.users.routes import users_bp
@@ -45,6 +49,8 @@ def _register_blueprints(app: Flask) -> None:
         property_bp,
         audit_bp,
         notifications_bp,
+        notices_bp,
+        complaints_bp,
         contact_bp,
         files_bp,
         analytics_bp,

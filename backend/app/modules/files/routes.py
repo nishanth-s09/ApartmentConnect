@@ -1,9 +1,9 @@
-"""Authenticated private file serving endpoint (ready for Phase 1B uploads)."""
+"""Authenticated private file serving endpoint with entity-scoped ownership checks."""
 from __future__ import annotations
 
 from flask import Blueprint, g, send_file
 
-from app.core.authz import require_auth
+from app.core.authz import require_auth, user_has_active_flat
 from app.core.validators import parse_uuid
 from app.errors import AppError
 from app.extensions import db
@@ -11,6 +11,21 @@ from app.modules.files.models import PrivateFile
 from app.services.storage import resolve_private_path
 
 files_bp = Blueprint("files", __name__, url_prefix="/api/v1/files")
+
+
+def _can_access_file(record: PrivateFile) -> bool:
+    user = g.current_user
+    if user.role == "management":
+        return True
+    if record.uploaded_by == user.id:
+        return True
+    if record.entity_type == "complaint" and record.entity_id is not None and user.role == "resident":
+        from app.modules.complaints.models import Complaint
+
+        complaint = db.session.get(Complaint, record.entity_id)
+        if complaint is not None and user_has_active_flat(user.id, complaint.flat_id):
+            return True
+    return False
 
 
 @files_bp.get("/<raw_id>")
@@ -21,8 +36,7 @@ def download_private_file(raw_id: str):
     if record is None:
         raise AppError("File not found.", "NOT_FOUND", 404)
 
-    # Management or uploader can access; entity-scoped checks plug in per module (1B+)
-    if g.current_user.role != "management" and record.uploaded_by != g.current_user.id:
+    if not _can_access_file(record):
         raise AppError("You do not have permission to view this file.", "FORBIDDEN", 403)
 
     path = resolve_private_path(record.storage_key)

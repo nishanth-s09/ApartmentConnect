@@ -94,7 +94,7 @@ class BaseConfig:
     RAZORPAY_MODE = os.environ.get("RAZORPAY_MODE", "unconfigured").strip().lower()
 
     # Phase visibility map reported to frontend
-    ENABLED_PHASE = "1A"
+    ENABLED_PHASE = "1B"
     TESTING = False
 
 

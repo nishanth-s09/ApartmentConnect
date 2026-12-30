@@ -1,4 +1,4 @@
-"""Idempotent fictional demo seed script: Green Meadows Residency.
+"""Idempotent fictional demo seed script: Green Meadows Residency (Phases 1A + 1B).
 
 Passwords are read strictly from environment variables:
   DEMO_MANAGEMENT_PASSWORD
@@ -9,15 +9,18 @@ Never hardcodes real credentials or personal data.
 from __future__ import annotations
 
 import os
-from datetime import date
+from datetime import date, timedelta
 
 from app.core.security import hash_password, utcnow, validate_password_strength
 from app.extensions import db
 from app.modules.auth.models import User
+from app.modules.complaints.models import Complaint, ComplaintHistory
 from app.modules.contact.models import ContactInquiry
+from app.modules.notices.models import Notice
 from app.modules.notifications.models import Notification
 from app.modules.property.models import Block, Flat, FlatResidency, SocietySettings
 from app.modules.property.service import _sync_billing_contact
+from app.modules.staff.models import Staff
 
 BLOCK_DEFS = [
     ("A", "Block A — Banyan Wing", [-9.2, 0, -1.6], 0.08, "#F7F7F2"),
@@ -65,6 +68,22 @@ def _upsert_demo_user(
     return user
 
 
+def _upsert_demo_staff(full_name: str, staff_type: str, employment_type: str, phone: str) -> Staff:
+    row = db.session.query(Staff).filter_by(full_name=full_name, staff_type=staff_type).first()
+    if row is None:
+        row = Staff(
+            full_name=full_name,
+            staff_type=staff_type,
+            employment_type=employment_type,
+            phone=phone,
+            status="active",
+            is_demo=True,
+        )
+        db.session.add(row)
+        db.session.flush()
+    return row
+
+
 def seed_green_meadows() -> dict[str, int]:
     mgmt_pw = _require_env_password("DEMO_MANAGEMENT_PASSWORD")
     sec_pw = _require_env_password("DEMO_SECURITY_PASSWORD")
@@ -77,9 +96,9 @@ def seed_green_meadows() -> dict[str, int]:
     if settings is None:
         settings = SocietySettings(
             apartment_name="Green Meadows Residency",
-            default_maintenance_paise=200000,  # ₹2,000
+            default_maintenance_paise=200000,
             due_day_of_month=10,
-            late_fee_paise=10000,  # ₹100
+            late_fee_paise=10000,
             late_fee_grace_days=0,
             parking_capacity=60,
             facility_summary={"items": ["Clubhouse", "Gym", "Badminton Court"]},
@@ -97,11 +116,7 @@ def seed_green_meadows() -> dict[str, int]:
                 name=name,
                 floor_count=4,
                 flats_per_floor=4,
-                scene_metadata={
-                    "position": pos,
-                    "rotation_y": rot_y,
-                    "color_tint": tint,
-                },
+                scene_metadata={"position": pos, "rotation_y": rot_y, "color_tint": tint},
                 is_demo=True,
             )
             db.session.add(block)
@@ -127,29 +142,17 @@ def seed_green_meadows() -> dict[str, int]:
                     created_flats += 1
                 flats_by_no[flat_number] = flat
 
-    # Fictional demo users (example.com emails, non-real placeholder numbers)
-    ananya = _upsert_demo_user(
-        "ananya.rao@example.com", "Ananya Rao", "+91-00000-00001", "management", mgmt_pw
-    )
-    _upsert_demo_user(
-        "ramesh.kumar@example.com", "Ramesh Kumar", "+91-00000-00002", "security", sec_pw, ananya.id
-    )
-    priya = _upsert_demo_user(
-        "priya.sharma@example.com", "Priya Sharma", "+91-00000-00011", "resident", res_pw, ananya.id
-    )
-    arjun = _upsert_demo_user(
-        "arjun.nair@example.com", "Arjun Nair", "+91-00000-00012", "resident", res_pw, ananya.id
-    )
-    meera = _upsert_demo_user(
-        "meera.iyer@example.com", "Meera Iyer", "+91-00000-00013", "resident", res_pw, ananya.id
-    )
+    ananya = _upsert_demo_user("ananya.rao@example.com", "Ananya Rao", "+91-00000-00001", "management", mgmt_pw)
+    _upsert_demo_user("ramesh.kumar@example.com", "Ramesh Kumar", "+91-00000-00002", "security", sec_pw, ananya.id)
+    priya = _upsert_demo_user("priya.sharma@example.com", "Priya Sharma", "+91-00000-00011", "resident", res_pw, ananya.id)
+    arjun = _upsert_demo_user("arjun.nair@example.com", "Arjun Nair", "+91-00000-00012", "resident", res_pw, ananya.id)
+    meera = _upsert_demo_user("meera.iyer@example.com", "Meera Iyer", "+91-00000-00013", "resident", res_pw, ananya.id)
 
-    resident_links = [
+    for user, flat_no, res_type, move_in in [
         (priya, "A-101", "owner", date(2025, 1, 15)),
         (arjun, "B-202", "tenant", date(2025, 4, 1)),
         (meera, "C-303", "owner", date(2024, 11, 10)),
-    ]
-    for user, flat_no, res_type, move_in in resident_links:
+    ]:
         flat = flats_by_no[flat_no]
         existing = (
             db.session.query(FlatResidency)
@@ -170,7 +173,75 @@ def seed_green_meadows() -> dict[str, int]:
             db.session.flush()
             _sync_billing_contact(flat)
 
-    # Seed one welcome notification per demo user if none exist
+    # Minimal demo staff for Phase 1B complaint assignment (full CRUD in Phase 4)
+    _upsert_demo_staff("Lakshmi", "maid", "domestic_help", "+91-00000-00101")
+    suresh = _upsert_demo_staff("Suresh", "electrician", "society_staff", "+91-00000-00102")
+    _upsert_demo_staff("Manju", "plumber", "society_staff", "+91-00000-00103")
+
+    # Sample demo notices
+    if db.session.query(Notice.id).count() == 0:
+        now = utcnow()
+        db.session.add_all(
+            [
+                Notice(
+                    title="Scheduled Water Tank Cleaning — Block A & B",
+                    body="Overhead tanks for Blocks A and B will undergo routine cleaning this Saturday from 10:00 AM to 2:00 PM IST. Please store water accordingly.",
+                    category="maintenance",
+                    priority="high",
+                    is_pinned=True,
+                    expires_at=now + timedelta(days=30),
+                    created_by=ananya.id,
+                    is_demo=True,
+                ),
+                Notice(
+                    title="Monthly Maintenance Due Reminder",
+                    body="Reminder: standard monthly maintenance is due on the 10th of each month. Online Razorpay test checkout launches in Phase 1C.",
+                    category="billing",
+                    priority="normal",
+                    is_pinned=False,
+                    expires_at=now + timedelta(days=30),
+                    created_by=ananya.id,
+                    is_demo=True,
+                ),
+            ]
+        )
+
+    # Sample demo complaint (Priya A-101)
+    if db.session.query(Complaint.id).count() == 0:
+        now = utcnow()
+        sample_c = Complaint(
+            flat_id=flats_by_no["A-101"].id,
+            created_by=priya.id,
+            assigned_staff_id=suresh.id,
+            title="Corridor light flickering outside A-101",
+            description="The warm LED ceiling light in the Block A first-floor corridor flickers intermittently after 7 PM.",
+            category="electrical",
+            priority="medium",
+            status="in_progress",
+            sla_due_at=now + timedelta(hours=36),
+            is_demo=True,
+        )
+        db.session.add(sample_c)
+        db.session.flush()
+        db.session.add_all(
+            [
+                ComplaintHistory(
+                    complaint_id=sample_c.id,
+                    actor_id=priya.id,
+                    event_type="created",
+                    to_value="open",
+                    note="Submitted for flat A-101 (electrical, medium).",
+                ),
+                ComplaintHistory(
+                    complaint_id=sample_c.id,
+                    actor_id=ananya.id,
+                    event_type="assigned",
+                    to_value="Suresh",
+                    note="Assigned to Suresh (electrician) for inspection.",
+                ),
+            ]
+        )
+
     for demo_user in (ananya, priya, arjun, meera):
         if db.session.query(Notification.id).filter_by(user_id=demo_user.id).first() is None:
             db.session.add(
@@ -178,7 +249,7 @@ def seed_green_meadows() -> dict[str, int]:
                     user_id=demo_user.id,
                     type="welcome",
                     title="Welcome to Green Meadows Residency (Demo data)",
-                    body="Phase 1A workspace is ready. Notices and complaints launch in Phase 1B.",
+                    body="Notices, complaints, and automated SLA escalation are now active.",
                     link_url="/management" if demo_user.role == "management" else "/resident",
                     is_read=False,
                 )
@@ -202,4 +273,7 @@ def seed_green_meadows() -> dict[str, int]:
         "total_blocks": db.session.query(Block.id).count(),
         "total_flats": db.session.query(Flat.id).count(),
         "total_users": db.session.query(User.id).count(),
+        "total_staff": db.session.query(Staff.id).count(),
+        "total_notices": db.session.query(Notice.id).count(),
+        "total_complaints": db.session.query(Complaint.id).count(),
     }

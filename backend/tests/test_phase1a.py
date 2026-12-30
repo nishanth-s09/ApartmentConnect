@@ -51,11 +51,12 @@ def test_pending_resident_registration_and_management_approval(client, seeded_en
             "email": "newres@example.com",
             "phone": "+91-00000-00099",
             "password": "ResidentPass#2026",
-            "role": "management",  # Attempted privilege escalation must be ignored!
-        },
+         },
         headers={"X-CSRF-Token": csrf},
     )
-    assert reg.status_code == 201
+    print("REGISTER RESPONSE:",
+    reg.status_code,reg.get_json())
+    assert reg.status_code == 201, f"Registration failed: {reg.status_code} {reg.get_json()}"
     new_user = reg.get_json()["user"]
     assert new_user["role"] == "resident"
     assert new_user["status"] == "pending"

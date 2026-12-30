@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   Activity,
   AlertTriangle,
+  Bell,
   Building2,
   ClipboardCheck,
   Package,
@@ -13,10 +14,12 @@ import { apiRequest, formatIST } from "../../api/client";
 import type { FlatDTO, NotificationDTO } from "../../api/types";
 import { DashboardShell, type NavItem } from "../../components/layout/DashboardShell";
 import { OverviewPanel } from "../../components/layout/OverviewPanel";
+import { NoticesBoard } from "../shared/NoticesBoard";
 import { Card, LoadingState, StatusBadge } from "../../components/ui";
 
 const SECURITY_NAV: NavItem[] = [
   { label: "Entry & Exit", to: "/security", icon: <ShieldCheck className="h-5 w-5" />, end: true },
+  { label: "Notices", to: "/security/notices", icon: <Bell className="h-5 w-5" /> },
   { label: "Directory", to: "/security/directory", icon: <Building2 className="h-5 w-5" /> },
   { label: "Activity", to: "/security/activity", icon: <Activity className="h-5 w-5" /> },
   { label: "Attendance", to: "#", icon: <ClipboardCheck className="h-5 w-5" />, phaseBadge: "Phase 4" },
@@ -27,6 +30,7 @@ const SECURITY_NAV: NavItem[] = [
 
 const SECURITY_MOBILE: NavItem[] = [
   { label: "Gate", to: "/security", icon: <ShieldCheck className="h-5 w-5" />, end: true },
+  { label: "Notices", to: "/security/notices", icon: <Bell className="h-5 w-5" /> },
   { label: "Directory", to: "/security/directory", icon: <Building2 className="h-5 w-5" /> },
   { label: "Activity", to: "/security/activity", icon: <Activity className="h-5 w-5" /> },
 ];
@@ -98,6 +102,14 @@ export function SecurityDirectoryPage() {
           </div>
         </div>
       )}
+    </SecurityShell>
+  );
+}
+
+export function SecurityNoticesPage() {
+  return (
+    <SecurityShell title="Community Notices">
+      <NoticesBoard isManagement={false} />
     </SecurityShell>
   );
 }

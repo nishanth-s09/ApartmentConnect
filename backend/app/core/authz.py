@@ -66,6 +66,8 @@ def load_current_session() -> None:
 
 
 def require_auth(fn: Callable[..., Any]):
+    """Require the user to be authenticated."""
+
     @wraps(fn)
     def wrapper(*args: Any, **kwargs: Any):
         if getattr(g, "current_user", None) is None:
@@ -76,15 +78,18 @@ def require_auth(fn: Callable[..., Any]):
 
 
 def require_role(*roles: str):
+    """Allow access only to users with the specified roles."""
     allowed = set(roles)
 
     def decorator(fn: Callable[..., Any]):
         @wraps(fn)
+        @require_auth
         def wrapper(*args: Any, **kwargs: Any):
-            user = getattr(g, "current_user", None)
-            if user is None:
-                raise AppError("Authentication required.", "UNAUTHORIZED", 401)
-            if user.role not in allowed:
+            user = g.current_user
+            role = getattr(user, "role", None)
+            if hasattr(role, "value"):
+                role = role.value
+            if role not in allowed:
                 raise AppError(
                     "You do not have permission to access this resource.",
                     "FORBIDDEN",
@@ -95,6 +100,25 @@ def require_role(*roles: str):
         return wrapper
 
     return decorator
+
+
+# Aliases kept compatible with the notices module and newer blueprints
+require_roles = require_role
+
+
+def require_management(fn: Callable[..., Any]):
+    """Allow Management users only."""
+    return require_role("management")(fn)
+
+
+def require_security(fn: Callable[..., Any]):
+    """Allow Security users only."""
+    return require_role("security")(fn)
+
+
+def require_resident(fn: Callable[..., Any]):
+    """Allow Resident users only."""
+    return require_role("resident")(fn)
 
 
 def user_has_active_flat(user_id, flat_id) -> bool:
