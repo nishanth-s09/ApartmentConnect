@@ -9,15 +9,17 @@ Never hardcodes real credentials or personal data.
 from __future__ import annotations
 
 import os
-from datetime import date, timedelta
+from datetime import date, time, timedelta
 
 from app.core.security import hash_password, utcnow, validate_password_strength
 from app.extensions import db
 from app.modules.auth.models import User
 from app.modules.complaints.models import Complaint, ComplaintHistory
 from app.modules.contact.models import ContactInquiry
+from app.modules.facilities.models import Facility
 from app.modules.notices.models import Notice
 from app.modules.notifications.models import Notification
+from app.modules.payments.service import generate_monthly_dues
 from app.modules.property.models import Block, Flat, FlatResidency, SocietySettings
 from app.modules.property.service import _sync_billing_contact
 from app.modules.staff.models import Staff
@@ -177,6 +179,31 @@ def seed_green_meadows() -> dict[str, int]:
     _upsert_demo_staff("Lakshmi", "maid", "domestic_help", "+91-00000-00101")
     suresh = _upsert_demo_staff("Suresh", "electrician", "society_staff", "+91-00000-00102")
     _upsert_demo_staff("Manju", "plumber", "society_staff", "+91-00000-00103")
+
+    # Seed default facilities (Clubhouse, Gym, Badminton Court)
+    for name, desc, cap, dur, open_t, close_t, needs_app in [
+        ("Clubhouse", "Multi-purpose community hall for gatherings and celebrations.", 1, 120, time(8, 0), time(22, 0), True),
+        ("Gym", "Air-conditioned fitness room with cardio and strength zones.", 10, 60, time(6, 0), time(22, 0), False),
+        ("Badminton Court", "Indoor court reserved per flat session.", 1, 60, time(6, 0), time(21, 0), False),
+    ]:
+        if db.session.query(Facility.id).filter_by(name=name).first() is None:
+            db.session.add(
+                Facility(
+                    name=name,
+                    description=desc,
+                    max_capacity=cap,
+                    slot_duration_minutes=dur,
+                    open_time=open_t,
+                    close_time=close_t,
+                    requires_approval=needs_app,
+                    is_active=True,
+                    is_demo=True,
+                )
+            )
+    db.session.flush()
+
+    # Generate current-month demo invoices idempotently
+    generate_monthly_dues(is_demo=True)
 
     # Sample demo notices
     if db.session.query(Notice.id).count() == 0:

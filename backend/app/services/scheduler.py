@@ -17,6 +17,8 @@ from app.extensions import db
 LOCK_ID_SESSION_CLEANUP = 8801001
 LOCK_ID_NOTICE_EXPIRY = 8801002
 LOCK_ID_COMPLAINT_ESCALATION = 8801003
+LOCK_ID_MONTHLY_DUES = 8801004
+LOCK_ID_LATE_FEES = 8801005
 
 
 def _with_advisory_lock(app: Flask, lock_id: int, fn):
@@ -82,6 +84,24 @@ def run_complaint_escalation(app: Flask) -> dict[str, int]:
         return {"skipped": 0, "complaints_escalated": count}
 
     return _with_advisory_lock(app, LOCK_ID_COMPLAINT_ESCALATION, _run)
+
+
+def run_monthly_dues_generation(app: Flask) -> dict[str, int | str]:
+    def _run():
+        from app.modules.payments.service import generate_monthly_dues
+
+        return {"skipped": 0, **generate_monthly_dues()}
+
+    return _with_advisory_lock(app, LOCK_ID_MONTHLY_DUES, _run)
+
+
+def run_late_fee_application(app: Flask) -> dict[str, int]:
+    def _run():
+        from app.modules.payments.service import apply_overdue_late_fees
+
+        return {"skipped": 0, "late_fees_applied": apply_overdue_late_fees()}
+
+    return _with_advisory_lock(app, LOCK_ID_LATE_FEES, _run)
 
 
 def init_scheduler(app: Flask) -> BackgroundScheduler | None:
